@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "karadiff"
+version = "0.1.0"
+description = "KaraDiff project"
+requires-python = ">=3.10"
+# 依存ライブラリ（必要に応じて追記）
+dependencies = [
+    "peewee",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

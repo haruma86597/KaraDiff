@@ -4,3 +4,4 @@ __pycache__/
 debug/
 *.pyc
 事前調査/
+*.egg-info/
