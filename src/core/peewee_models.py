@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from peewee import *
 
-JST = timezone(timedelta(hours=9))
 database_proxy = DatabaseProxy()
 
 
@@ -33,12 +32,14 @@ class Store(BaseModel):
     address = CharField(max_length=100, null=True)
     coord_lat = FloatField(
         null=True,
-        constraints=["coord_lat IS NULL OR coord_lat BETWEEN 0 AND 90"],  # 日本は北半球
+        constraints=[
+            Check("coord_lat IS NULL OR coord_lat BETWEEN 0 AND 90")
+        ],  # 日本は北半球
     )
     coord_lon = FloatField(
         null=True,
         constraints=[
-            "coord_lon IS NULL OR coord_lon BETWEEN 0 AND 180"
+            Check("coord_lon IS NULL OR coord_lon BETWEEN 0 AND 180")
         ],  # 日本は東半球
     )
     status = TextField(
@@ -182,9 +183,11 @@ class Option(BaseModel):
         on_delete="CASCADE",
         backref="options",
     )
-    name = CharField(max_length=50, null=True)
+    name = CharField(max_length=50)
 
-    option_type = TextField(constraints=[Check("type IN ('drink','food','drink_bar')")])
+    option_type = TextField(
+        constraints=[Check("option_type IN ('drink','food','drink_bar')")]
+    )
 
     status = TextField(
         default="draft",
@@ -198,7 +201,8 @@ class Option(BaseModel):
         constraints=[Check("recep_start_min IS NULL OR recep_start_min >= 0")],
     )
     recep_end_min = IntegerField(
-        null=True, constraints=[Check("recep_end_min IS NULL OR recep_end_min >= 0")]
+        null=True,
+        constraints=[Check("recep_end_min IS NULL OR recep_end_min >= 0")],
     )
 
     unit_time = IntegerField(
@@ -211,3 +215,8 @@ class Option(BaseModel):
 
     class Meta:
         table_name = "option"
+        constraints = (
+            Check(
+                "recep_start_min IS NULL OR recep_end_min IS NULL OR recep_end_min > recep_start_min"
+            ),  # 受付時間の矛盾チェック
+        )
