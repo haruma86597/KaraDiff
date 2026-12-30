@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import ClassVar
 
 from peewee import *
 
@@ -49,7 +50,9 @@ class Store(BaseModel):
 
     class Meta:
         table_name = "store"
-        constraints = Check("(coord_lat IS NULL) = (coord_lon IS NULL)")
+        constraints: ClassVar[list[SQL]] = [
+            SQL("CHECK ((coord_lat IS NULL) = (coord_lon IS NULL))"),
+        ]
 
 
 class Plan(BaseModel):
@@ -110,17 +113,17 @@ class Plan(BaseModel):
     class Meta:
         table_name = "plan"
         indexes = ((("store", "plan_kind", "status"), False),)
-        constraints = (
-            Check(
-                "drink_bar_included = 0 OR order_requirement != 'drink_bar'"
+        constraints: ClassVar[list[SQL]] = [
+            SQL(
+                "CHECK (drink_bar_included = 0 OR order_requirement != 'drink_bar')"
             ),  # drink_bar_included=Trueかつorder_requirement='drink_bar'の矛盾をはじく
-            Check(
-                "recep_start_min IS NULL OR recep_end_min IS NULL OR recep_end_min > recep_start_min"
+            SQL(
+                "CHECK (recep_start_min IS NULL OR recep_end_min IS NULL OR recep_end_min > recep_start_min)"
             ),  # 受付時間の矛盾チェック
-            Check(
-                "guaranteed_usage_time IS NULL OR max_usage_time IS NULL OR guaranteed_usage_time <= max_usage_time"
+            SQL(
+                "CHECK (guaranteed_usage_time IS NULL OR max_usage_time IS NULL OR guaranteed_usage_time <= max_usage_time)"
             ),  # 最低保証時間と最大利用時間の矛盾チェック
-        )
+        ]
 
 
 class PlanDayType(BaseModel):  # planと1対多の関係
@@ -220,11 +223,11 @@ class Option(BaseModel):
 
     class Meta:
         table_name = "option"
-        constraints = (
-            Check(
-                "recep_start_min IS NULL OR recep_end_min IS NULL OR recep_end_min > recep_start_min"
+        constraints: ClassVar[list[SQL]] = [
+            SQL(
+                "CHECK (recep_start_min IS NULL OR recep_end_min IS NULL OR recep_end_min > recep_start_min)"
             ),  # 受付時間の矛盾チェック
-        )
+        ]
 
 
 class OptionTarget(BaseModel):
@@ -241,6 +244,6 @@ class OptionTarget(BaseModel):
     )
 
     class Meta:
-        table_name = ("option_target",)
-        primary_key = CompositeKey("plan", "target_type")  # 複合主キーで重複を防ぐ
-        index = (("target_type", "option"), False)
+        table_name = "option_target"
+        primary_key = CompositeKey("option", "target_type")  # 複合主キーで重複を防ぐ
+        indexes = ((("target_type", "option"), False),)

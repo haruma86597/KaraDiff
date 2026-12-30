@@ -7,8 +7,6 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    ValidationInfo,
-    field_validator,
     model_validator,
 )
 
@@ -67,24 +65,6 @@ class StoreCreate(InputModel):
                 "coord_lat と coord_lon は両方指定するか両方 None にしてください"
             )
         return self
-
-
-class StoreUpdate(InputModel):
-    chain_id: PositiveInt | None = None
-    name: str | None = Field(default=None, min_length=1, max_length=100)
-    address: str | None = Field(default=None, max_length=100)
-    coord_lat: float | None = Field(default=None, ge=0, le=90)
-    coord_lon: float | None = Field(default=None, ge=0, le=180)
-    status: Status | None = None
-
-    # 型チェックの前に指定フィールドに処理する
-    @field_validator("chain_id", "name", "status", mode="before")
-    @classmethod
-    # 明示的なNone代入を弾く
-    def reject_explicit_none(cls, value: object, info: ValidationInfo) -> object:
-        if value is None:
-            raise ValueError(f"{info.field_name} に None は指定できません")
-        return value
 
 
 class StoreRead(ReadModel):
@@ -198,7 +178,7 @@ class OptionCreate(InputModel):
     recep_end_min: NonNegativeInt | None = None
     unit_time: PositiveInt | None = None
     note: str | None = None
-    targets: set[TargetType] = Field(mini_length=1)
+    targets: set[TargetType] = Field(min_length=1)
 
     @model_validator(mode="after")
     def check_recep_range(self) -> Self:

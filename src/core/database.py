@@ -1,68 +1,56 @@
-import functools
-from pathlib import Path
+from contextlib import contextmanager
 
-from peewee import IntegrityError, OperationalError, SqliteDatabase
+from peewee import SqliteDatabase
 
 from core.peewee_models import (
-    BasicPlan,
     Chain,
     Option,
-    SpecialPlan,
+    OptionTarget,
+    Plan,
+    PlanDayType,
+    PlanSpecialDate,
+    PlanTarget,
     Store,
     database_proxy,
 )
 
-# スクリプト自身のディレクトリを基準に絶対パスを構築
-BASE_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = BASE_DIR / "data" / "karadiff.db"
-
-database = SqliteDatabase(
-    str(DB_PATH),
-    pragmas={"foreign_keys": 1},
-)
-database_proxy.initialize(database)
 ALL_MODELS = [
     Chain,
     Store,
-    BasicPlan,
-    SpecialPlan,
+    Plan,
+    PlanDayType,
+    PlanTarget,
+    PlanSpecialDate,
     Option,
+    OptionTarget,
 ]
 
 
-class RepositoryError(Exception):
-    """リポジトリ層の基底例外"""
+def init_db(db_path: str) -> SqliteDatabase:
+    """毎回呼ぶべき等な初期化"""
+    real_db = SqliteDatabase(
+        db_path,  # テスト時なら ':memory:' を渡す
+        pragmas={
+            "foreign_keys": 1,
+            "journal_mode": "wal",
+            "busy_timeout": 5000,
+        },
+    )
+    database_proxy.initialize(real_db)
+
+    database_proxy.connect(reuse_if_open=True)  # すでに開いていいる場合再利用
+    database_proxy.create_tables(
+        ALL_MODELS, safe=True
+    )  # safe=True で既存テーブルがあってもエラーにしない
+    return database_proxy
 
 
-class RecordNotFoundError(RepositoryError):
-    """対象レコードが存在しない"""
-
-
-class DuplicateRecordError(RepositoryError):
-    """ユニーク制約違反"""
-
-
-class DatabaseOperationError(RepositoryError):
-    """ロックタイムアウトやその他のDB障害"""
-
-
-def handle_db_errors(operation_name: str):
-    """Peeweeの例外をドメイン例外へ変換するデコレータ"""
-
-    def decorator(func):
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            try:
-                return func(*args, **kwargs)
-            except IntegrityError as e:
-                raise DuplicateRecordError(
-                    f"Integrity constraint violation during {operation_name}"
-                ) from e
-            except OperationalError as e:
-                raise DatabaseOperationError(
-                    f"Database error during {operation_name}"
-                ) from e
-
-        return wrapper
-
-    return decorator
+@contextmanager
+def db_session(db_path: str):
+    """接続 → 初期化 → 処理実行 → 確実な切断 を1箇所で保証する"""
+    db = init_db(db_path)
+    try:
+        yield db
+    finally:
+        if not db.is_closed():
+            db.close()
