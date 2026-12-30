@@ -101,6 +101,8 @@ class Plan(BaseModel):
         constraints=[Check("order_requirement IN ('none', 'one_order', 'drink_bar')")],
     )
 
+    note = TextField(null=True)
+
     updated_at = DateTimeField(
         default=lambda: datetime.now(timezone.utc)
     )  ##上位層でJST変換
@@ -167,7 +169,9 @@ class PlanTarget(BaseModel):
         backref="targets",
     )
     target_type = TextField(
-        constraints=[Check("target_type IN ('h_student','u_v_student','adult')")],
+        constraints=[
+            Check("target_type IN ('h_student','u_v_student','adult','over20')")
+        ],
     )
 
     class Meta:
@@ -208,6 +212,7 @@ class Option(BaseModel):
     unit_time = IntegerField(
         null=True, constraints=[Check("unit_time IS NULL OR unit_time > 0")]
     )
+    note = TextField(null=True)
 
     updated_at = DateTimeField(
         default=lambda: datetime.now(timezone.utc)
@@ -220,3 +225,22 @@ class Option(BaseModel):
                 "recep_start_min IS NULL OR recep_end_min IS NULL OR recep_end_min > recep_start_min"
             ),  # 受付時間の矛盾チェック
         )
+
+
+class OptionTarget(BaseModel):
+    option = ForeignKeyField(
+        Option,
+        column_name="option_id",
+        on_delete="CASCADE",
+        backref="targets",
+    )
+    target_type = TextField(
+        constraints=[
+            Check("target_type IN ('h_student','u_v_student','adult','over20')")
+        ],
+    )
+
+    class Meta:
+        table_name = ("option_target",)
+        primary_key = CompositeKey("plan", "target_type")  # 複合主キーで重複を防ぐ
+        index = (("target_type", "option"), False)

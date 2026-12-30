@@ -18,7 +18,7 @@ OrderRequirement = Literal["none", "one_order", "drink_bar"]
 DayType = Literal[
     "mon", "tue", "wed", "thu", "fri", "sat", "sun", "holiday", "before_holiday"
 ]
-TargetType = Literal["h_student", "u_v_student", "adult"]
+TargetType = Literal["h_student", "u_v_student", "adult", "over20"]
 OptionType = Literal["drink", "food", "drink_bar"]
 
 NonNegativeInt = Annotated[int, Field(ge=0)]  # 0以上の整数
@@ -120,6 +120,7 @@ class _PlanCreateBase(InputModel):
     members_only: bool = False
     drink_bar_included: bool = False
     order_requirement: OrderRequirement = "none"
+    note: str | None = None
     # set にすることで重複指定（例: ["adult", "adult"]）を自動吸収し、複合PKと揃える
     targets: set[TargetType] = Field(
         min_length=1
@@ -176,6 +177,7 @@ class PlanUpdate(InputModel):
     members_only: bool | None = None
     drink_bar_included: bool | None = None
     order_requirement: OrderRequirement | None = None
+    note: str | None = None
     # 指定された場合だけ子テーブルを全置換する（未指定なら既存維持）
     targets: set[TargetType] | None = Field(default=None, min_length=1)
     day_types: set[DayType] | None = Field(default=None, min_length=1)
@@ -221,6 +223,7 @@ class PlanRead(ReadModel):
     members_only: bool
     drink_bar_included: bool
     order_requirement: OrderRequirement
+    note: str | None
     targets: frozenset[TargetType]
     day_types: frozenset[DayType] = frozenset()
     special_dates: frozenset[date] = frozenset()
@@ -242,6 +245,8 @@ class OptionCreate(InputModel):
     recep_start_min: NonNegativeInt | None = None
     recep_end_min: NonNegativeInt | None = None
     unit_time: PositiveInt | None = None
+    note: str | None = None
+    targets: set[TargetType] = Field(mini_length=1)
 
     @model_validator(mode="after")
     def check_recep_range(self) -> Self:
@@ -263,9 +268,12 @@ class OptionUpdate(InputModel):
     recep_start_min: NonNegativeInt | None = None
     recep_end_min: NonNegativeInt | None = None
     unit_time: PositiveInt | None = None
+    note: str | None = None
+    # 指定された場合だけ子テーブルを全置換する（未指定なら既存維持）
+    targets: set[TargetType] | None = Field(default=None, min_length=1)
 
     # DB で NOT NULL の列だけ明示的な None を拒否（nullable 列は None クリアを許可）
-    @field_validator("option_type", "status", "price", mode="before")
+    @field_validator("option_type", "status", "price", "targets", mode="before")
     @classmethod
     def reject_explicit_none(cls, value: object, info: ValidationInfo) -> object:
         if value is None:
@@ -293,4 +301,6 @@ class OptionRead(ReadModel):
     recep_start_min: int | None
     recep_end_min: int | None
     unit_time: int | None
+    note: str | None
+    targets: frozenset[TargetType]
     updated_at: datetime
