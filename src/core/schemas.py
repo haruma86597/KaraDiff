@@ -44,10 +44,6 @@ class ChainCreate(InputModel):
     name: str = Field(min_length=1, max_length=100)
 
 
-class ChainUpdate(InputModel):
-    name: str = Field(min_length=1, max_length=100)
-
-
 class ChainRead(ReadModel):
     id: int
     name: str
@@ -164,50 +160,6 @@ PlanCreate = Annotated[
 ]
 
 
-class PlanUpdate(InputModel):
-    # plan_kind の変更は許可しない
-    status: Status | None = None
-    price: NonNegativeInt | None = None
-    recep_start_min: NonNegativeInt | None = None
-    recep_end_min: NonNegativeInt | None = None
-    max_usage_time: PositiveInt | None = None
-    guaranteed_usage_time: PositiveInt | None = None
-    unit_time: PositiveInt | None = None
-    free_time: bool | None = None
-    members_only: bool | None = None
-    drink_bar_included: bool | None = None
-    order_requirement: OrderRequirement | None = None
-    note: str | None = None
-    # 指定された場合だけ子テーブルを全置換する（未指定なら既存維持）
-    targets: set[TargetType] | None = Field(default=None, min_length=1)
-    day_types: set[DayType] | None = Field(default=None, min_length=1)
-    special_dates: set[date] | None = Field(default=None, min_length=1)
-
-    @field_validator(
-        "status",
-        "price",
-        "free_time",
-        "members_only",
-        "drink_bar_included",
-        "order_requirement",
-        "targets",
-        "day_types",
-        "special_dates",
-        mode="before",
-    )
-    @classmethod
-    def reject_explicit_none(cls, value: object, info: ValidationInfo) -> object:
-        if value is None:
-            raise ValueError(f"{info.field_name} に None は指定できません")
-        return value
-
-    @model_validator(mode="after")
-    def check_exclusive_children(self) -> Self:
-        if self.day_types is not None and self.special_dates is not None:
-            raise ValueError("day_types と special_dates は同時に更新できません")
-        return self
-
-
 class PlanRead(ReadModel):
     id: int
     store_id: int
@@ -247,38 +199,6 @@ class OptionCreate(InputModel):
     unit_time: PositiveInt | None = None
     note: str | None = None
     targets: set[TargetType] = Field(mini_length=1)
-
-    @model_validator(mode="after")
-    def check_recep_range(self) -> Self:
-        if (
-            self.recep_start_min is not None
-            and self.recep_end_min is not None
-            and self.recep_end_min <= self.recep_start_min
-        ):
-            raise ValueError("recep_end_min は recep_start_min より後にしてください")
-        return self
-
-
-class OptionUpdate(InputModel):
-    # PlanUpdate と方針を揃え、store_id の付け替えは禁止
-    name: str | None = Field(default=None, min_length=1, max_length=50)
-    option_type: OptionType | None = None
-    status: Status | None = None
-    price: NonNegativeInt | None = None
-    recep_start_min: NonNegativeInt | None = None
-    recep_end_min: NonNegativeInt | None = None
-    unit_time: PositiveInt | None = None
-    note: str | None = None
-    # 指定された場合だけ子テーブルを全置換する（未指定なら既存維持）
-    targets: set[TargetType] | None = Field(default=None, min_length=1)
-
-    # DB で NOT NULL の列だけ明示的な None を拒否（nullable 列は None クリアを許可）
-    @field_validator("option_type", "status", "price", "targets", mode="before")
-    @classmethod
-    def reject_explicit_none(cls, value: object, info: ValidationInfo) -> object:
-        if value is None:
-            raise ValueError(f"{info.field_name} に None は指定できません")
-        return value
 
     @model_validator(mode="after")
     def check_recep_range(self) -> Self:
